@@ -81,6 +81,7 @@ Modelled on cfd-translator:
 <name>-translator/
   pyproject.toml
   README.md                 the documentation (user-facing)
+  CHANGELOG.md              release history (newest first)
   planning.md               the session context (below); a new chat starts with "Read planning.md and start."
   examples/studies.json     a few studies covering the scope
   <name>_translator/
@@ -117,7 +118,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "<name>-translator"
-version = "YYYY.MM.DD.1"
+dynamic = ["version"]
 description = "<studies> -> <backend> inputs and checked results; CLI, API and MCP server"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -136,6 +137,9 @@ test = ["pytest>=7"]
 
 [tool.setuptools]
 packages = ["<name>_translator"]
+
+[tool.setuptools.dynamic]
+version = { attr = "<name>_translator.__version__" }
 ```
 
 **llmt-runtime is a floor only, never an upper bound,** and it is not on PyPI. Inside llm-translators, `llmt install`, `update` and `deploy` install the umbrella's pinned copy first. Outside it, `requirements-standalone.txt` installs it from its git tag:
@@ -337,7 +341,7 @@ What the runtime implements, for reference:
 
 ### Conventions
 
-- **Versions** are `YYYY.MM.DD.x`, in `__init__.py`, `pyproject.toml`, every module's docstring (`Version: ...`) and the README's version table. Update the README with every change.
+- **Versions** are `YYYY.MM.DD.x`, kept in one place in `<name>_translator/__init__.py`; `pyproject.toml` reads it dynamically (`dynamic = ["version"]`, `[tool.setuptools.dynamic] version = { attr = "<name>_translator.__version__" }`), with no per-file `Version:` docstring headers. Record every release in `CHANGELOG.md` (newest first) and keep `README.md` up to date.
 - **README sections** (cfdt's order):
   - What it is, and how it relates to the other translators; its scope.
   - Install: the backend, then `llmt install <key>` in llm-translators (not a venv of its own).
@@ -347,7 +351,7 @@ What the runtime implements, for reference:
   - The checker: invariants, the reference, benchmarks with a results table, assumptions about the backend.
   - How it works, step by step, by module.
   - For LLM tools: the MCP server, with the tools and the polling note.
-  - Files, Versions.
+  - Files (with version history in `CHANGELOG.md`).
 - **`planning.md` is the session context,** separate from the README. It holds:
   - What this is, and the other translators.
   - Interconnections and conventions.
@@ -501,7 +505,7 @@ Later versions: `./llmt pin <key> --commit --push` here, then `./llmt update` on
   - [ ] every job through `RT.jobs.submit`; multi-job runs with `next_job`, `dropped` and `stop_requested`;
   - [ ] every pool through `workers.make_pool`, `make_executor` or `make_process`, with `WorkersNotPermitted` reaching the caller.
 - [ ] Tests: offline, with the backend (skipping without it), and fake SLURM.
-- [ ] README sections; versions `YYYY.MM.DD.x` everywhere.
+- [ ] README sections; `CHANGELOG.md` release history; single-source version `YYYY.MM.DD.x` in `__init__.py` with dynamic `pyproject.toml`.
 - [ ] Benchmarks pass on the server(s) that will run it; scaling measured there; `llmt selftest slurm --like <key>` passes there.
 
 **In llm-translators:**
