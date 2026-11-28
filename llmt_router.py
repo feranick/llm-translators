@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 """llmt_router.py — one MCP server for a translator, spread over several machines (docs/ROUTER.md).
-Version: 2026.11.19.1
 
     bin/router KEY        (what the Claude app runs; stdio)
 
@@ -31,9 +30,13 @@ import time
 from importlib.machinery import SourceFileLoader
 from pathlib import Path
 
-__version__ = "2026.11.19.1"
-
 HERE = Path(__file__).resolve().parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+import llmt_pkg as _llmt_pkg  # noqa: E402
+from llmt_pkg import io_util as _io  # noqa: E402
+
+__version__ = _llmt_pkg.__version__
 
 
 def _load_llmt():
@@ -1003,10 +1006,8 @@ class Router:
 
     # ---- the request-folder map
     def _load_paths(self) -> dict:
-        try:
-            return json.loads(PATHS_FILE.read_text())
-        except (OSError, json.JSONDecodeError):
-            return {}
+        data = _io.read_json(PATHS_FILE, {})
+        return data if isinstance(data, dict) else {}
 
     def remember(self, path: str, name: str) -> None:
         if not isinstance(path, str) or not path.startswith("/"):
@@ -1019,8 +1020,7 @@ class Router:
                 for k in list(self.paths)[:-2000]:
                     self.paths.pop(k, None)
             try:
-                PATHS_FILE.parent.mkdir(parents=True, exist_ok=True)
-                PATHS_FILE.write_text(json.dumps(self.paths))
+                _io.write_json(PATHS_FILE, self.paths)
             except OSError:
                 pass
 
@@ -2274,10 +2274,7 @@ class Router:
         p = self.tools_cache_file()
         if p is None:
             return None
-        try:
-            d = json.loads(p.read_text())
-        except (OSError, ValueError):
-            return None
+        d = _io.read_json(p, None)
         return d if isinstance(d, dict) and isinstance(d.get("tools"), list) and d["tools"] else None
 
     def save_tools_cache(self, proto: str | None = None) -> None:
@@ -2288,10 +2285,7 @@ class Router:
                 "saved": _dt.datetime.now().astimezone().isoformat(timespec="seconds"),
                 "protocolVersion": proto, "instructions": self.instructions, "tools": self.tools}
         try:
-            p.parent.mkdir(parents=True, exist_ok=True)
-            tmp = p.with_name(f"{p.name}.{os.getpid()}.{secrets.token_hex(4)}.tmp")   # saves may overlap
-            tmp.write_text(json.dumps(data, indent=1))
-            os.replace(tmp, p)
+            _io.write_json(p, data, indent=1)
         except OSError as exc:
             log(f"tool list not saved ({p}): {exc}")
 

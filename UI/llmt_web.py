@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 """UI/llmt_web.py — the llmt gui window as a web page: a local server for UI/llmt_web.html.
-Version: 2026.11.12.3
 
     ./llmt web [--port 8790] [--no-browser]
 
@@ -32,9 +31,14 @@ from importlib.machinery import SourceFileLoader
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
-__version__ = "2026.11.12.3"
-
 HERE = Path(__file__).resolve().parent
+TOP = HERE.parent
+if str(TOP) not in sys.path:
+    sys.path.insert(0, str(TOP))
+import llmt_pkg as _llmt_pkg  # noqa: E402
+from llmt_pkg import io_util as _io  # noqa: E402
+
+__version__ = _llmt_pkg.__version__
 PAGE = HERE / "llmt_web.html"
 PORT = 8790
 
@@ -254,10 +258,7 @@ def make_handler(st: State):
                     if not writable(p):
                         return self.fail(403, f"{p} is not writable by you")
                     text = str(b.get("text", "")).rstrip("\n") + "\n"
-                    p.parent.mkdir(parents=True, exist_ok=True)
-                    tmp = p.with_name(p.name + ".tmp-llmt-web")
-                    tmp.write_text(text)
-                    os.replace(tmp, p)
+                    _io.write_atomic(p, text)
                     return self.send(200, {"problems": L.env_problems(p)})
                 return self.fail(404, "not found")
             except ValueError as exc:

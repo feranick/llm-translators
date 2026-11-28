@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 """UI/llmt_gui.py — a window for llm-translators: set up this machine, edit its settings, watch the machines.
-Version: 2026.11.12.3
 
     ./llmt gui                 (or: python3 UI/llmt_gui.py)
     ./llmt web                 the same in a browser (UI/llmt_web.py, UI/llmt_web.html)
@@ -39,10 +38,14 @@ try:  # the model below works without tkinter (tests); the window needs it
 except ImportError:  # pragma: no cover
     tk = ttk = messagebox = None
 
-__version__ = "2026.11.12.3"
-
 HERE = Path(__file__).resolve().parent          # UI/
 TOP = HERE.parent                               # the llm-translators folder (llmt)
+if str(TOP) not in sys.path:
+    sys.path.insert(0, str(TOP))
+import llmt_pkg as _llmt_pkg  # noqa: E402
+from llmt_pkg import io_util as _io  # noqa: E402
+
+__version__ = _llmt_pkg.__version__
 
 
 def load_llmt():
@@ -1035,11 +1038,8 @@ class RawEditor:
 
     def save(self):
         text = self.text.get("1.0", "end").rstrip("\n") + "\n"
-        tmp = self.path.with_suffix(".tmp-llmt-gui")
         try:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            tmp.write_text(text)
-            os.replace(tmp, self.path)
+            _io.write_atomic(self.path, text)
         except OSError as exc:
             messagebox.showerror("Not saved", str(exc), parent=self.top)
             return

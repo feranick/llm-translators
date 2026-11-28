@@ -56,9 +56,13 @@ import threading
 import time
 from pathlib import Path
 
-__version__ = "2026.11.18.3"
-
 ROOT = Path(__file__).resolve().parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+import llmt_pkg as _llmt_pkg  # noqa: E402
+from llmt_pkg import io_util as _io  # noqa: E402
+
+__version__ = _llmt_pkg.__version__
 VENV = ROOT / ".venv"
 VPY = VENV / "bin" / "python"
 # A shared release (docs/SHARED.md) has RELEASE.json next to llmt: <prefix>/releases/<name>/. Anything else is a
@@ -91,10 +95,7 @@ ENTRY_ROOT = _entry_root()
 
 
 def release_info(path: Path | None = None) -> dict:
-    try:
-        return json.loads(((path or ROOT) / "RELEASE.json").read_text())
-    except (OSError, json.JSONDecodeError):
-        return {}
+    return _io.read_json((path or ROOT) / "RELEASE.json", {})
 _TRANSLATORS_JSON = json.loads((ROOT / "translators.json").read_text())
 REGISTRY = _TRANSLATORS_JSON["translators"]
 # llmt-runtime: the code the translators share (executor, workers, memory, requests, stale servers). A submodule pinned
@@ -172,10 +173,9 @@ def load_setup() -> dict:
 
 
 def save_setup(s: dict) -> None:
-    CONFIG_DIR.mkdir(parents=True, exist_ok=True)
     s["llmt"] = __version__
     s["updated"] = _dt.datetime.now().isoformat(timespec="seconds")
-    SETUP_FILE.write_text(json.dumps(s, indent=1) + "\n")
+    _io.write_json(SETUP_FILE, s, indent=1, trailing_newline=True)
 
 
 def parse_keys(text: str | list[str]) -> list[str]:
@@ -1342,7 +1342,7 @@ def alias_interactive(setup: dict) -> None:
     say("\nShell alias")
     for p, i, oname, path in old:
         say(f"  {p} line {i + 1}: alias '{oname}' activates {path} (the earlier layout)")
-    if not yes(f"Add an alias that activates llm-translators' venv to your shell startup file?", bool(old) or not prev):
+    if not yes("Add an alias that activates llm-translators' venv to your shell startup file?", bool(old) or not prev):
         return
     name = ask("alias name", prev.get("name", ALIAS_NAME))
     rc = Path(ask("in", prev.get("rc", str(default_rc())))).expanduser()
@@ -1569,10 +1569,8 @@ def existing_entry(path: str, host: str | None, env: dict[str, str]) -> dict:
 
 def desktop_servers() -> dict:
     p = claude_desktop_config()
-    try:
-        return json.loads(p.read_text() or "{}").get("mcpServers", {}) if p.exists() else {}
-    except (OSError, json.JSONDecodeError):
-        return {}
+    data = _io.read_json(p, {}) if p.exists() else {}
+    return data.get("mcpServers", {}) if isinstance(data, dict) else {}
 
 
 _PROBE = r'''
@@ -1726,7 +1724,7 @@ def report_remote(key: str, host: str, root: str, spec: dict) -> dict:
         warn(f"llm-translators is not at {root} on {host}")
     if old:
         say(f"  {host} has {key} installed outside llm-translators:")
-        if yes(f"Use that install for now (until llm-translators is set up there)?", True):
+        if yes("Use that install for now (until llm-translators is set up there)?", True):
             path = pick_path(key, old, host)
             return {"where": "existing", "host": host, "entry": existing_entry(path, host, ask_env(key))}
     say(f"  Set it up on {host} before restarting the Claude app: clone llm-translators to {root}, "
@@ -1875,8 +1873,7 @@ def write_desktop_config(entries: dict, path: Path, drop: list[str]) -> None:
         if e and is_managed(e):
             say(f"  {k}: removed (set to none)")
             servers.pop(k)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(cfg, indent=2) + "\n")
+    _io.write_json(path, cfg, indent=2, trailing_newline=True)
     say(f"  wrote {path}. Restart the Claude app to load the servers.")
 
 
@@ -2595,7 +2592,7 @@ def cmd_deploy(a) -> None:
         if with_rt:
             info["runtime"] = {"version": runtime_version_at(rel), "commit": commits[rt],
                                "floors": runtime_floors(keys, rel)}
-        (rel / "RELEASE.json").write_text(json.dumps(info, indent=1) + "\n")
+        _io.write_json(rel / "RELEASE.json", info, indent=1, trailing_newline=True)
         make_readonly(rel)
         # the machine's settings file: created once, then only new settings described
         global ENV_FILE
