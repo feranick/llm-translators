@@ -27,7 +27,7 @@ Each translator's README has the details. This table describes the commits pinne
 
 That only works when they are installed in the same venv, which is why there is a single venv here.
 
-Version: 2026.11.28.1 (`llmt` 2026.11.18.3, the router 2026.11.19.1). `llmt status` shows the commit and each translator's version.
+The version is `llmt_pkg.__version__`, shared by `llmt`, the router, `llmt_inspect.py` and the UIs (`llmt --version`); [CHANGELOG.md](CHANGELOG.md) lists the changes. `llmt status` shows the commit and each translator's version.
 
 **Contents:**
 
